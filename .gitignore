@@ -233,3 +233,6 @@ fp-info-cache
 .history/
 
 *.lck
+analysis/sesion_imu.csv
+analysis/sesion_gps.csv
+analysis/sesion_serial.csv
