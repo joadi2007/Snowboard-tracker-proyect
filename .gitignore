@@ -231,3 +231,5 @@ fp-info-cache
 # macOS
 .DS_Store
 .history/
+
+*.lck
