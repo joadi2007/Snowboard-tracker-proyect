@@ -1724,16 +1724,6 @@
 	)
 	(wire
 		(pts
-			(xy 171.45 95.25) (xy 171.45 91.44)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "10417118-0446-4a64-b8d4-216b631302e7")
-	)
-	(wire
-		(pts
 			(xy 172.72 104.14) (xy 167.64 104.14)
 		)
 		(stroke
@@ -1774,16 +1764,6 @@
 	)
 	(wire
 		(pts
-			(xy 167.64 93.98) (xy 180.34 93.98)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "3d37dd68-55e6-48bc-a675-358a8615f6b2")
-	)
-	(wire
-		(pts
 			(xy 167.64 114.3) (xy 184.15 114.3)
 		)
 		(stroke
@@ -1791,6 +1771,16 @@
 			(type default)
 		)
 		(uuid "4a98f100-ff9b-4985-a5c8-7808d13a8fed")
+	)
+	(wire
+		(pts
+			(xy 180.34 91.44) (xy 180.34 92.71)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "4ad09ff2-4b4b-4908-89a3-5364121cb675")
 	)
 	(wire
 		(pts
@@ -1804,17 +1794,17 @@
 	)
 	(wire
 		(pts
-			(xy 180.34 95.25) (xy 171.45 95.25)
+			(xy 175.26 93.98) (xy 175.26 95.25)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "84e2c2ad-50ce-41af-92a9-5d0d50a9f587")
+		(uuid "6fa8de62-3268-4481-b40d-227e8331c4c5")
 	)
 	(wire
 		(pts
-			(xy 171.45 91.44) (xy 167.64 91.44)
+			(xy 167.64 91.44) (xy 180.34 91.44)
 		)
 		(stroke
 			(width 0)
@@ -1824,13 +1814,23 @@
 	)
 	(wire
 		(pts
-			(xy 180.34 93.98) (xy 180.34 92.71)
+			(xy 175.26 95.25) (xy 180.34 95.25)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "aca6aee7-f74e-45c5-9108-ea40385600ef")
+		(uuid "a09c6fe3-0641-438d-82b3-9aab2865a1b1")
+	)
+	(wire
+		(pts
+			(xy 167.64 93.98) (xy 175.26 93.98)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "a1aa8fea-b4f4-439f-8c5e-18998e56197b")
 	)
 	(wire
 		(pts
@@ -1963,7 +1963,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Connector_PinSocket_2.54mm:PinSocket_1x19_P2.54mm_Vertical"
 			(at 162.56 96.52 0)
 			(hide yes)
 			(show_name no)
@@ -2410,7 +2410,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Connector_PinSocket_2.54mm:PinSocket_1x19_P2.54mm_Vertical"
 			(at 127 97.79 0)
 			(hide yes)
 			(show_name no)
@@ -2619,7 +2619,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Connector_PinSocket_2.54mm:PinSocket_1x08_P2.54mm_Vertical"
 			(at 189.23 116.84 0)
 			(hide yes)
 			(show_name no)
@@ -2719,7 +2719,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical"
 			(at 185.42 92.71 0)
 			(hide yes)
 			(show_name no)
