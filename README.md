@@ -94,3 +94,5 @@ Joaco ([@joadi2007](https://github.com/joadi2007)), estudiante de electrónica e
 ## Licencia
 
 MIT. Ver el archivo `LICENSE`.
+
+Serial2.begin(9600, SERIAL_8N1, 17, 16);   // RX = 17, TX = 16
