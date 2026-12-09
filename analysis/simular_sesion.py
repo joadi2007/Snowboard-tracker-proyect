@@ -53,6 +53,11 @@ gz[3000:3150] += 150
 # --- Magnitud total de la aceleración ---
 magnitud = np.sqrt(ax**2 + ay**2 + az**2)
 
+# --- Sesgo del giroscopio (como en un sensor real) ---
+gx += 3.0
+gy += -2.0
+gz += 1.5
+
 # --- Saturación: el giroscopio no puede medir más allá de su rango ---
 gx = np.clip(gx, -LIMITE_GIRO, LIMITE_GIRO)
 gy = np.clip(gy, -LIMITE_GIRO, LIMITE_GIRO)

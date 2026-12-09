@@ -1,5 +1,6 @@
 import numpy as np 
 import matplotlib.pyplot as plt
+import sys
 
 # --- Parametros ---
 FS = 100               # muestras por segundo
@@ -11,7 +12,8 @@ MIN_SECUNDARIO = 90    # grados minimos en el segundo eje
 RATIO_SECUNDARIO = 0.3 # fraccion minima respecto del giro principal
 
 # --- Leer el CSV ---
-datos = np.loadtxt('analysis/sesion_serial.csv', delimiter=',', skiprows=1)
+RUTA = sys.argv[1] if len(sys.argv) > 1 else "analysis/sesion_simulada.csv"
+datos = np.loadtxt(RUTA, delimiter=",", skiprows=1)
 t = datos[:, 0]
 ax, ay , az = datos[:, 1], datos[:, 2], datos[:, 3]
 gx, gy, gz = datos[:, 4], datos[:, 5], datos[:, 6]
