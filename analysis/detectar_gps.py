@@ -1,6 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
-import sys 
+import sys
 
 # --- Parámetros ---
 VENTANA = 15       # segundos de suavizado de la altitud (número impar)
@@ -8,9 +8,13 @@ UMBRAL_VZ = 0.3    # m/s; por encima sube, por debajo baja
 MIN_BAJADA = 30    # segundos; tramos más cortos se ignoran
 
 # --- Leer el CSV ---
-RUTA = sys.argv[1] if len(sys.argv) > 1 else "analysis/sesion_simulada.csv"
+RUTA = sys.argv[1] if len(sys.argv) > 1 else "analysis/sesion_gps_simulada.csv"
 datos = np.loadtxt(RUTA, delimiter=",", skiprows=1)
-t = datos[:, 1]
+
+if datos.ndim != 2 or datos.shape[1] != 3:
+    sys.exit(f"Error: {RUTA} no tiene el formato t,velocidad,altitud (3 columnas).")
+
+t = datos[:, 0]
 velocidad = datos[:, 1]
 altitud = datos[:, 2]
 
@@ -49,5 +53,8 @@ for i_ini, i_fin in zip(inicios, finales):
 # --- Resumen de la sesión ---
 mascara = estado == "bajada"
 print(f"Velocidad máxima: {velocidad.max():.1f} km/h")
-print(f"Velocidad media en bajada: {velocidad[mascara].mean():.1f} km/h")
+if mascara.any():
+    print(f"Velocidad media en bajada: {velocidad[mascara].mean():.1f} km/h")
+else:
+    print("No se detectaron bajadas.")
 print(f"Velocidad media de toda la sesión: {velocidad.mean():.1f} km/h")
