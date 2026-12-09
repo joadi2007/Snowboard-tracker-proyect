@@ -1,5 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
+import sys 
 
 # --- Parámetros ---
 VENTANA = 15       # segundos de suavizado de la altitud (número impar)
@@ -7,7 +8,8 @@ UMBRAL_VZ = 0.3    # m/s; por encima sube, por debajo baja
 MIN_BAJADA = 30    # segundos; tramos más cortos se ignoran
 
 # --- Leer el CSV ---
-datos = np.loadtxt('analysis/sesion_gps_simulada.csv', delimiter=',', skiprows=1)
+RUTA = sys.argv[1] if len(sys.argv) > 1 else "analysis/sesion_simulada.csv"
+datos = np.loadtxt(RUTA, delimiter=",", skiprows=1)
 t = datos[:, 1]
 velocidad = datos[:, 1]
 altitud = datos[:, 2]
