@@ -1,0 +1,46 @@
+name: Validación de Snowboard Tracker
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Pruebas de sesiones
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.14.10'
+      - name: Ejecutar unittest con la biblioteca estándar
+        run: python3 -B -m unittest discover -s tests -v
+
+  esp32:
+    name: Compilación ESP32
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ESP32_INDEX: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: arduino/setup-arduino-cli@b3cda96fddef6af6c56b4c5efb5c47e2357935db # v2.1.0
+        with:
+          version: '1.6.0'
+      - name: Preparar núcleo y biblioteca GPS en el runner
+        run: |
+          arduino-cli core update-index --additional-urls "$ESP32_INDEX"
+          arduino-cli core install esp32:esp32@4.0.0 --additional-urls "$ESP32_INDEX"
+          arduino-cli lib update-index
+          arduino-cli lib install TinyGPSPlus@1.0.3
+      - name: Compilar todos los sketches sin cargar la placa
+        run: bash scripts/compile-esp32.sh
