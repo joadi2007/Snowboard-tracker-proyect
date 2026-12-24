@@ -2,7 +2,9 @@
 
 Proyecto personal que une electrónica, programación y snowboard: una placa chica con un sensor de movimiento (acelerómetro + giroscopio) y un módulo GPS que va en la tabla o en el bolsillo y registra la sesión. Después los datos se analizan en la compu para detectar saltos, giros, bajadas y velocidades.
 
-> **Estado:** el análisis en Python, el firmware y la placa base ya están hechos y probados con **datos simulados o falsos**. Los componentes están comprados; falta soldar los pines de los módulos, fabricar la placa y validar todo con datos reales.
+> **Estado en `hardware/pcb-v2`** · El diseño de la [PCB V2 de dos capas](hardware/PCB_REVISION.md) está publicado. Pasaron las pruebas de Python y la compilación de los seis sketches. El análisis se probó con datos simulados. Falta validar los módulos en banco, fabricar el prototipo y probarlo en nieve.
+
+[Estado y resultados](PROJECT_STATUS.md) · [Hoja de ruta](ROADMAP.md) · [Validación local](AGENTS.md#validaciones-sin-placa)
 
 ## Objetivo
 
@@ -19,7 +21,7 @@ Proyecto personal que une electrónica, programación y snowboard: una placa chi
                                                detecta saltos y bajadas
 ```
 
-El ESP32 solo lee los sensores y manda los datos por USB. Todo el análisis lo hace Python en la compu.
+El diagrama muestra el flujo de `tracker_completo`. El sketch independiente `tracker_logger` ensaya la grabación en la memoria interna del ESP32 con datos ficticios. El análisis se hace en Python en la compu.
 
 ## Hardware
 
@@ -28,12 +30,12 @@ El ESP32 solo lee los sensores y manda los datos por USB. Todo el análisis lo h
 - Módulo GPS NEO-6M con antena
 - Protoboard y cables dupont para las primeras pruebas
 
-### Conexiones
+### Conexiones previstas para la V2
 
 | Señal | ESP32 | Módulo |
 |---|---|---|
 | Alimentación | 3V3 | VCC del MPU6050 y del GPS |
-| Tierra | GND | GND del MPU6050 y del GPS |
+| Tierra | GND | GND de ambos módulos y AD0 del MPU6050 |
 | I2C SDA | GPIO21 | SDA del MPU6050 |
 | I2C SCL | GPIO22 | SCL del MPU6050 |
 | Datos del GPS al ESP32 | GPIO17 (RX de `Serial2`) | TX del GPS |
@@ -53,9 +55,10 @@ Serial2.begin(9600, SERIAL_8N1, 17, 16);
 | `i2c_scanner` | Busca dispositivos en el bus I2C. Sirve para comprobar que el MPU6050 aparece en la dirección 0x68. |
 | `mpu6050_lectura` | Lee el MPU6050 a 100 Hz con el giroscopio en ±2000 °/s y el acelerómetro en ±16 g. |
 | `gps_lectura` | Lee el GPS con la librería TinyGPSPlus y manda velocidad y altitud una vez por segundo. |
-| `tracker_completo` | Combina IMU y GPS en un solo programa. |
+| `tracker_completo` | Lee la IMU y el GPS y transmite las muestras por USB. |
+| `tracker_logger` | Guarda sesiones de datos ficticios en LittleFS y permite descargarlas por USB. |
 
-Formato de las líneas que salen por USB (las que empiezan con `#` son mensajes de diagnóstico):
+En el flujo de `tracker_completo` y `datos_falsos`, las líneas de muestras tienen los siguientes formatos y frecuencias objetivo. Las líneas que empiezan con `#` son diagnósticos.
 
 ```
 I,t,ax,ay,az,gx,gy,gz     IMU, 100 por segundo
@@ -72,16 +75,16 @@ G,t,velocidad,altitud     GPS, 1 por segundo
 | `simular_gps.py` | Genera una sesión GPS a 1 Hz con subidas, bajadas y paradas. |
 | `detectar_gps.py` | Separa subida, bajada y parada usando la velocidad vertical, y calcula velocidad máxima y media en bajada. |
 | `grabar_serial.py` | Lee el puerto USB, descarta las líneas dañadas y guarda `sesion_imu.csv` y `sesion_gps.csv` con el tiempo desde 0. |
+| `descargar_sesion.py` | Descarga las sesiones de `tracker_logger`, comprueba su integridad y guarda por separado la IMU y el GPS. |
 
-Para correr el análisis simulado, con Python, `numpy`, `matplotlib` y `pyserial` instalados, desde la raíz del repo:
+Estos comandos analizan los CSV simulados incluidos en el repositorio. Ejecutalos desde la raíz con Python 3.14.10 y las [dependencias del proyecto](requirements.txt).
 
 ```bash
-python analysis/simular_sesion.py
-python analysis/calibrar.py
-python analysis/detectar_saltos.py analysis/sesion_simulada_cal.csv
-python analysis/simular_gps.py
-python analysis/detectar_gps.py
+python3 analysis/detectar_saltos.py analysis/sesion_simulada_cal.csv
+python3 analysis/detectar_gps.py analysis/sesion_gps_simulada.csv
 ```
+
+Para regenerar las simulaciones y calibrar sin sobrescribir los CSV de referencia, seguí el [procedimiento de validación](.agents/skills/project-validation/SKILL.md).
 
 ### Decisiones de diseño
 
@@ -93,31 +96,19 @@ python analysis/detectar_gps.py
 
 ## Placa base (`hardware/`)
 
-Proyecto de KiCad con el esquemático y la placa de una sola cara, pensada para fabricarse con la CNC de la facultad.
+La [revisión V2](hardware/PCB_REVISION.md) incorpora dos capas de cobre, planos de masa en ambas caras, seis puntos de prueba y cuatro orificios de montaje. Los informes de [ERC](hardware/review/ERC.rpt) y [DRC](hardware/review/DRC.rpt) de KiCad 10.0.5 registran cero infracciones.
 
-- El ESP32 y el MPU6050 se enchufan en sockets hembra; el GPS se conecta por una tira de 4 pines y cables, para que su antena quede libre.
-- Pistas de 0,5 mm para las señales y de 1 mm para alimentación y tierra, pads de 2 mm.
-- La separación entre las dos filas de pines del ESP32 es de 25,4 mm.
-- El chequeo de reglas de diseño (DRC) da cero errores.
-- Pendiente: agujeros de montaje del MPU6050 (para fijarlo con separadores y que no vibre) y fabricar la placa.
-
-## Etapas
-
-- [ ] 1. Leer el sensor con el ESP32 (firmware escrito y compilado; falta probarlo con el hardware)
-- [x] 2. Grabar los datos en la compu por USB (probado con datos falsos)
-- [x] 3. Analizar en Python: saltos, giros, bajadas, velocidad y calibración (con datos simulados; falta validar con datos reales)
-- [ ] 4. Visualizar los resultados en un dashboard
-- [ ] 5. Fabricar la PCB y armar la carcasa (placa diseñada en KiCad)
-- [ ] 6. Probar en la nieve y calibrar
+Antes de fabricar, hay que medir la separación entre filas del ESP32, comprobar el [montaje](hardware/review/montaje.pdf) con una impresión a escala 1:1 y verificar alimentación, conectores, antenas y sujeción de la IMU. Las dimensiones de los módulos siguen siendo provisionales.
 
 ## Estructura del repo
 
 ```
 Snowboard-tracker-proyect/
-├── firmware/    sketches del ESP32 (Arduino IDE)
+├── firmware/    sketches del ESP32 (Arduino IDE o CLI)
 ├── analysis/    scripts de Python para simular, grabar y analizar los datos
-├── hardware/    proyecto de KiCad (esquemático y PCB)
-└── docs/        resumen del proyecto y lista de compras
+├── hardware/    proyecto de KiCad V2, revisión e informes
+├── scripts/     compilación de los sketches
+└── tests/       pruebas de captura y descarga de sesiones
 ```
 
 ## Tecnologías
