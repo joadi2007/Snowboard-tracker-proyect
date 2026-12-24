@@ -1,6 +1,6 @@
 # Snowboard Tracker · Hoja de ruta
 
-**Próximo paso · etapa 2.** La base de desarrollo está verificada y el [diseño de la PCB V2](hardware/PCB_REVISION.md) ya está publicado en `hardware/pcb-v2`. El [estado actual](PROJECT_STATUS.md) distingue las pruebas de software de las verificaciones físicas pendientes.
+**Próximo paso · etapa 2.** La base de desarrollo está verificada y el [diseño de la PCB V2](hardware/PCB_REVISION.md) ya está publicado en `main`. El [estado actual](PROJECT_STATUS.md) distingue las pruebas de software de las verificaciones físicas pendientes.
 
 | Etapa | Criterio para avanzar |
 |---|---|

@@ -2,7 +2,7 @@
 
 Proyecto personal que une electrónica, programación y snowboard: una placa chica con un sensor de movimiento (acelerómetro + giroscopio) y un módulo GPS que va en la tabla o en el bolsillo y registra la sesión. Después los datos se analizan en la compu para detectar saltos, giros, bajadas y velocidades.
 
-> **Estado en `hardware/pcb-v2`** · El diseño de la [PCB V2 de dos capas](hardware/PCB_REVISION.md) está publicado. Pasaron las pruebas de Python y la compilación de los seis sketches. El análisis se probó con datos simulados. Falta validar los módulos en banco, fabricar el prototipo y probarlo en nieve.
+> **Estado del proyecto** · El diseño de la [PCB V2 de dos capas](hardware/PCB_REVISION.md) está publicado en `main`. Pasaron las pruebas de Python y la compilación de los seis sketches. El análisis se probó con datos simulados. Falta validar los módulos en banco, fabricar el prototipo y probarlo en nieve.
 
 [Estado y resultados](PROJECT_STATUS.md) · [Hoja de ruta](ROADMAP.md) · [Validación local](AGENTS.md#validaciones-sin-placa)
 

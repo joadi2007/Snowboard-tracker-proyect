@@ -1,6 +1,6 @@
 # Snowboard Tracker · Estado al 24 de diciembre de 2026
 
-La rama `hardware/pcb-v2` contiene el diseño de la **PCB V2 de dos capas** desde el [commit 2202727](https://github.com/joadi2007/Snowboard-tracker-proyect/commit/220272700c71e2757a5ee11c61a565d568c8fc83). El [informe de revisión](hardware/PCB_REVISION.md) compara la V2 con la V1. Falta verificar el montaje y el funcionamiento en banco antes de fabricar la placa.
+La rama `main` incluye el diseño de la **PCB V2 de dos capas** incorporado en el [commit 2202727](https://github.com/joadi2007/Snowboard-tracker-proyect/commit/220272700c71e2757a5ee11c61a565d568c8fc83). El [informe de revisión](hardware/PCB_REVISION.md) compara la V2 con la V1. Falta verificar el montaje y el funcionamiento en banco antes de fabricar la placa.
 
 ## Comprobaciones locales
 
