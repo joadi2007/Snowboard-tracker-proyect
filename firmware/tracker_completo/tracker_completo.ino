@@ -11,11 +11,11 @@ const int GPS_TX = 16;   // el ESP32 transmite por el 16 (va al RX del GPS)
 unsigned long ultimoGps = 0;
 unsigned long ultimoError = 0;
 
-void escribirRegistro(uint8_t registro, uint8_t valor) {
+bool escribirRegistro(uint8_t registro, uint8_t valor) {
   Wire.beginTransmission(MPU_ADDR);
   Wire.write(registro);
   Wire.write(valor);
-  Wire.endTransmission();
+  return Wire.endTransmission() == 0;
 }
 
 int16_t leerInt16() {
@@ -27,7 +27,7 @@ int16_t leerInt16() {
 bool leerSensor(float &ax, float &ay, float &az, float &gx, float &gy, float &gz) {
   Wire.beginTransmission(MPU_ADDR);
   Wire.write(0x3B);                    // primer registro de datos
-  Wire.endTransmission(false);
+  if (Wire.endTransmission(false) != 0) return false;
   if (Wire.requestFrom(MPU_ADDR, (uint8_t)14) != 14) {
     return false;                      // el sensor no respondió
   }
@@ -44,13 +44,16 @@ bool leerSensor(float &ax, float &ay, float &az, float &gx, float &gy, float &gz
 
 void setup() {
   Serial.begin(115200);
-  Wire.setClock(400000);                              // I2C más rápido
-  Serial2.begin(9600, SERIAL_8N1, GPS_RX, GPS_TX);    // puerto del GPS
-  Wire.begin(SDA_PIN, SCL_PIN);
-
-  escribirRegistro(0x6B, 0x00);   // PWR_MGMT_1: despertar el sensor
-  escribirRegistro(0x1B, 0x18);   // GYRO_CONFIG: rango ±2000 °/s
-  escribirRegistro(0x1C, 0x18);   // ACCEL_CONFIG: rango ±16 g  
+  Serial2.begin(9600, SERIAL_8N1, GPS_RX, GPS_TX);
+  if (!Wire.begin(SDA_PIN, SCL_PIN) || !Wire.setClock(400000) ||
+      !escribirRegistro(0x6B, 0x00) ||  // despertar
+      !escribirRegistro(0x1B, 0x18) ||  // ±2000 °/s
+      !escribirRegistro(0x1C, 0x18)) {  // ±16 g
+    while (true) {
+      Serial.println("# ERROR: no se pudo configurar el MPU6050. Revisar y reiniciar.");
+      delay(1000);
+    }
+  }
 }
 
 const unsigned long PERIODO_MS = 10;   // 100 muestras por segundo
@@ -88,7 +91,8 @@ void loop() {
   if (ahora - ultimoGps >= 1000) {
     ultimoGps = ahora;
 
-    if (gps.location.isValid() && gps.speed.isValid() && gps.altitude.isValid()) {
+    if (gps.location.isValid() && gps.speed.isValid() && gps.altitude.isValid() &&
+        gps.location.age() < 2000 && gps.speed.age() < 2000 && gps.altitude.age() < 2000) {
       Serial.print("G,");
       Serial.print(ahora / 1000.0, 3); Serial.print(",");
       Serial.print(gps.speed.kmph(), 2); Serial.print(",");

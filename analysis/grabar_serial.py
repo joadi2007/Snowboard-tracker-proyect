@@ -1,53 +1,58 @@
-import serial
+"""Grabación directa desde tracker_completo o datos_falsos."""
 import time
 
-PUERTO = "/dev/cu.usbserial-0001"
-BAUDIOS = 115200
-DURACION = 10                       # segundos a grabar (según el reloj de la placa)
-ARCHIVO_IMU = "analysis/sesion_imu.csv"
-ARCHIVO_GPS = "analysis/sesion_gps.csv"
-CAMPOS = {"I": 8, "G": 4}           # campos por tipo de línea, contando la letra
+from sesiones import BAUDIOS, PUERTO, guardar, leer_fila
 
-contador = {"I": 0, "G": 0}
-descartadas = 0
-t0 = None
+DURACION = 10
 
-with serial.Serial(PUERTO, BAUDIOS, timeout=1) as ser, \
-     open(ARCHIVO_IMU, "w") as f_imu, open(ARCHIVO_GPS, "w") as f_gps:
-    f_imu.write("t,ax,ay,az,gx,gy,gz\n")
-    f_gps.write("t,velocidad,altitud\n")
-    archivos = {"I": f_imu, "G": f_gps}
 
-    time.sleep(2)                   # dejar que el puerto se estabilice
-    ser.reset_input_buffer          # tirar lo acumulado
-    ser.readline()                  # descartar una linea que puede venir cortada
-
-    inicio = time.time()
-    while time.time() - inicio < DURACION + 5:      #tope de seguridad
-        linea = ser.readline().decode("utf-8", errors="ignore").strip()
-
-        if linea.startswith("#"):                   # mensaje de diagnóstico
-            print(linea)
+def grabar(ser, duracion=DURACION):
+    datos = {"I": [], "G": []}
+    descartadas = 0
+    t0 = None
+    ser.reset_input_buffer()
+    ser.readline()  # Puede arrancar en mitad de una línea.
+    limite = time.monotonic() + duracion + 5
+    while time.monotonic() < limite:
+        raw = ser.readline()
+        if not raw:
             continue
-
-        partes = linea.split(",")
-        tipo = partes[0]
-        if tipo not in CAMPOS or len(partes) != CAMPOS[tipo]:
-            descartadas += 1
+        if raw.startswith(b"#"):
+            print(raw.decode(errors="replace").strip())
             continue
         try:
-            valores = [float(p) for p in partes[1:]]
+            if not raw.endswith(b"\n"):
+                raise ValueError("Muestra truncada")
+            tipo, campos = leer_fila(raw.decode().strip())
         except ValueError:
             descartadas += 1
             continue
-
+        t = float(campos[0])
         if t0 is None:
-            t0 = valores[0]                         # tiempos de la primera muestra
-        if valores[0] - t0 >= DURACION:
-            break
+            t0 = t
+        if t < t0:
+            raise ValueError("El reloj de la placa se reinició")
+        if t - t0 >= duracion:
+            if not datos["I"]:
+                raise ValueError("No se recibieron muestras IMU")
+            return datos, descartadas
+        campos[0] = f"{t - t0:.3f}"
+        datos[tipo].append(",".join(campos))
+    raise TimeoutError("Captura incompleta. Revisá el puerto y el firmware.")
 
-        partes[1] = f"{valores[0] - t0:.3f}"        # tiempo relativo, desde 0
-        archivos[tipo].write(",".join(partes[1:]) + "\n")
-        contador[tipo] += 1
 
-print(f"IMU: {contador['I']} líneas | GPS: {contador['G']} líneas | descartadas: {descartadas}")
+def main():
+    import serial
+    with serial.Serial(PUERTO, BAUDIOS, timeout=1) as ser:
+        time.sleep(2)
+        datos, descartadas = grabar(ser)
+    for tipo, ruta in guardar(datos, "sesion").items():
+        print(f"{ruta}: {len(datos[tipo])} filas")
+    print(f"Descartadas: {descartadas}")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError) as error:
+        raise SystemExit(f"Error de grabación. {error}")

@@ -23,7 +23,9 @@ unsigned long ultimoIMU = 0;
 unsigned long ultimoGPS = 0;
 unsigned long maxAtraso = 0;      // mayor atraso visto, en ms
 unsigned long eventosAtraso = 0;  // cuántos episodios de atraso hubo
-bool atrasado = false;
+bool memoriaLista = false;
+bool confirmarBorrado = false;
+unsigned long pedidoBorrado = 0;
 
 // ---------- Botón ----------
 bool botonApretado() {
@@ -119,7 +121,7 @@ void empezarSesion() {
   falloEscritura = false;
   maxAtraso = 0;
   eventosAtraso = 0;
-  atrasado = false;
+  confirmarBorrado = false;
   tInicio = millis();
   ultimoIMU = tInicio;
   ultimoGPS = tInicio;
@@ -130,6 +132,10 @@ void empezarSesion() {
 void terminarSesion(bool memoriaLlena) {
   vaciarBuffer();
   archivo.close();
+  if (falloEscritura) {
+    Serial.println("# ERROR de escritura: sesion incompleta");
+    memoriaLlena = true;
+  }
   estado = memoriaLlena ? LLENO : ESPERANDO;
   Serial.printf("# FIN de sesion: %u bytes escritos | episodios de atraso: %lu | mayor atraso: %lu ms\n",
                 (unsigned)escritos, eventosAtraso, maxAtraso);
@@ -149,55 +155,90 @@ void listarArchivos() {
 }
 
 void borrarTodo() {
-  LittleFS.format();
-  LittleFS.begin(true);
-  Serial.println("# memoria borrada");
+  LittleFS.end();
+  bool borrada = LittleFS.format();
+  memoriaLista = LittleFS.begin(false);
+  estado = memoriaLista ? ESPERANDO : LLENO;
+  Serial.println(borrada && memoriaLista ? "# memoria borrada" : "# ERROR al formatear o montar");
 }
 
 void volcarSesiones() {
-  int n = 1;
-  while (LittleFS.exists("/s" + String(n) + ".txt")) {
-    File f = LittleFS.open("/s" + String(n) + ".txt", "r");
-    Serial.printf("# SESION %d\n", n);
-
-    uint8_t bloque[256];
-    while (f.available()) {
-      size_t k = f.read(bloque, sizeof(bloque));
-      Serial.write(bloque, k);
+  File raiz = LittleFS.open("/");
+  if (!raiz) {
+    Serial.println("# ERROR al abrir directorio");
+    return;
+  }
+  // Recorrer también sesiones posteriores a un hueco de numeración.
+  File f = raiz.openNextFile();
+  while (f) {
+    int n = 0;
+    char extra;
+    String nombre = f.name();
+    if (nombre.startsWith("/")) nombre.remove(0, 1);
+    if (!f.isDirectory() && sscanf(nombre.c_str(), "s%d.txt%c", &n, &extra) == 1 &&
+        n > 0 && nombre == "s" + String(n) + ".txt") {
+      size_t total = f.size();
+      Serial.printf("# SESION %d\n", n);
+      uint8_t bloque[256];
+      size_t enviados = 0;
+      while (enviados < total) {
+        size_t k = f.read(bloque, sizeof(bloque));
+        if (k == 0 || k > sizeof(bloque) || Serial.write(bloque, k) != k) {
+          Serial.println("# ERROR durante la descarga");
+          return;
+        }
+        enviados += k;
+      }
+      Serial.printf("# FIN SESION %d %u\n", n, (unsigned)total);
     }
     f.close();
-
-    Serial.printf("# FIN SESION %d\n");
-    n++;
+    f = raiz.openNextFile();
   }
-  Serial.println("3 FIN");
+  Serial.println("# FIN");
 }
 
 void atenderComandos() {
   while (Serial.available() > 0) {
     char c = Serial.read();
-    if (estado == GRABANDO) continue;       // no interferir mientras graba
-    if (c == 'l') listarArchivos();
-    else if (c == 'x') borrarTodo();
-    if (c == 'l') listarArchivos();
-    else if (c == 'd') volcarSesiones();
-    else if (c == 'c') borrarTodo();
+    if (estado == GRABANDO || c == '\r' || c == '\n') continue;
+    bool autorizado = confirmarBorrado && millis() - pedidoBorrado < 10000;
+    confirmarBorrado = false;
+    if (c == 'x') {
+      confirmarBorrado = true;
+      pedidoBorrado = millis();
+      Serial.println("# ATENCION: enviar X mayuscula en 10 s para FORMATEAR LittleFS");
+    } else if (c == 'X' && autorizado) {
+      borrarTodo();
+    } else if (!memoriaLista) {
+      Serial.println("# ERROR: memoria no montada");
+    } else if (c == 'l') {
+      listarArchivos();
+    } else if (c == 'd') {
+      volcarSesiones();
+    }
   }
 }
 
-// ---------- Programa principal ----------
 void setup() {
   Serial.begin(115200);
   pinMode(PIN_LED, OUTPUT);
   pinMode(PIN_BOTON, INPUT_PULLUP);
-
-  if (!LittleFS.begin(true)) {
-    Serial.println("# ERROR: no se pudo montar la memoria");
+  memoriaLista = LittleFS.begin(false);  // Nunca formatear ante un fallo de montaje.
+  if (!memoriaLista) {
+    estado = LLENO;
+    Serial.println("# ERROR: no se pudo montar LittleFS. Revisar la particion.");
+  } else {
+    Serial.println("# listo, esperando (datos simulados)");
   }
-  Serial.println("# listo, esperando");
-  Serial.println("# comandos: l = listar, d = descargar, x = borrar todo");}
+  Serial.println("# comandos: l = listar, d = descargar, x = solicitar formateo");
+}
 
 void loop() {
+  if (!memoriaLista) {
+    atenderComandos();
+    actualizarLed();
+    return;
+  }
   if (botonApretado()) {
     if (estado == ESPERANDO) empezarSesion();
     else if (estado == GRABANDO) terminarSesion(false);
@@ -208,25 +249,23 @@ void loop() {
 
   if (estado == GRABANDO) {
     if (ahora - ultimoIMU >= PERIODO_MS) {
-      unsigned long atraso = ahora - ultimoIMU;
+      unsigned long intervalo = ahora - ultimoIMU;
+      unsigned long atraso = intervalo - PERIODO_MS;
       if (atraso > maxAtraso) maxAtraso = atraso;
-      if (atraso >= 2 * PERIODO_MS && !atrasado) { eventosAtraso++; atrasado = true; }
-      if (atraso < 2 * PERIODO_MS) atrasado = false;
-
-      ultimoIMU += PERIODO_MS;
-      lineaIMU((ultimoIMU - tInicio) / 1000.0);
-      if (ahora - ultimoIMU > 100) ultimoIMU = ahora;     // atraso grande: no recuperar
+      if (intervalo >= 2 * PERIODO_MS) eventosAtraso++;
+      // Registrar el instante real sin inventar muestras durante un bloqueo.
+      ultimoIMU = ahora;
+      lineaIMU((ahora - tInicio) / 1000.0);
     }
 
     if (ahora - ultimoGPS >= 1000) {
-      ultimoGPS += 1000;
-      lineaGPS((ultimoGPS - tInicio) / 1000.0);
+      ultimoGPS = ahora;
+      lineaGPS((ahora - tInicio) / 1000.0);
     }
 
     if (buffer.length() >= 1024) vaciarBuffer();
 
     if (falloEscritura) {
-      Serial.println("# ERROR de escritura: se corta la sesion");
       terminarSesion(true);
     } else if (escritos >= limiteBytes) {
       Serial.println("# MEMORIA LLENA");

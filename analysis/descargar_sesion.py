@@ -1,59 +1,63 @@
-import serial 
+"""Descarga las sesiones de tracker_logger sin borrar la flash."""
+import re
 import time
 
-PUERTO = "/dev/cu.usbserial-0001"
-BAUDIOS = 115200
-CAMPOS = {"I": 8, "G": 4}               # campos por linea contando letra
-ENCABEZADO = {"I": "t,ax,ay,az,gx,gy,gz", "G": "t,velocidad,altitud"}
-NOMBRE = {"I": "imu", "G": "gps"}
+from sesiones import BAUDIOS, PUERTO, guardar, leer_fila
 
-sesiones = {}       #numer de sesion -> {"I": [líneas], "G": [líneas]}
-actual = None
-descartadas = 0
-terminado = False
-with serial.Serial(PUERTO, BAUDIOS, timeout=2) as ser:
-    time.sleep(2)       # abrir el puerto reinicia la plca: esperar
+
+def descargar(ser, espera=10):
     ser.reset_input_buffer()
     ser.write(b"d")
-
-    ultimo_dato = time.time()
-    while time.time() - ultimo_dato < 10:    # corta si pasan 10 s sin recibir nada
-        linea = ser.readline().decode("utf-8", errors="ignore").strip()
-        if not linea:
+    sesiones = {}
+    actual = None
+    limite = time.monotonic() + espera
+    while time.monotonic() < limite:
+        raw = ser.readline()
+        if not raw:
             continue
-        ultimo_dato = time.time()
-
-        if linea.startswith('# SESION'):
-            actual = int(linea.split()[-1])
-            sesiones[actual] = {"I": [], "G": []}
-            continue
+        if not raw.endswith(b"\n"):
+            raise ValueError("Línea truncada")
+        linea = raw.decode("utf-8").rstrip("\r\n")
+        limite = time.monotonic() + espera
         if linea == "# FIN":
-            terminado = True
-            break
-        if linea.startswith("#") or actual is None:
+            if actual is not None:
+                raise ValueError("Falta el cierre de la sesión")
+            return sesiones
+        inicio = re.fullmatch(r"# SESION ([1-9][0-9]*)", linea)
+        if inicio:
+            n = int(inicio[1])
+            if actual is not None or n in sesiones:
+                raise ValueError("Inicio de sesión inesperado")
+            actual = n
+            sesiones[n] = {"I": [], "G": []}
+            recibidos = 0
             continue
-
-        partes = linea.split(",")
-        tipo = partes[0]
-        if tipo not in CAMPOS or len(partes) != CAMPOS[tipo]:
-            descartadas += 1
+        if actual is None:
+            raise ValueError(f"Respuesta inesperada del logger: {linea}")
+        if linea.startswith("# FIN SESION"):
+            if linea != f"# FIN SESION {actual} {recibidos}":
+                raise ValueError("Número de sesión o cantidad de bytes incorrectos")
+            actual = None
             continue
-        try:
-            [float(p) for p in partes[1:]]
-        except ValueError:
-            descartadas += 1 
-            continue
-        sesiones[actual][tipo].append(','.join(partes[1:]))
+        tipo, campos = leer_fila(linea)
+        sesiones[actual][tipo].append(",".join(campos))
+        recibidos += len(raw)
+    raise TimeoutError("Falta # FIN. Revisá la conexión y la versión del firmware.")
 
-for n, datos in sesiones.items():
-    for tipo in ("I", "G"):
-        ruta = f"analysis/sesion{n}_{NOMBRE[tipo]}.csv"
-        with open(ruta, "w") as f:
-            f.write(ENCABEZADO[tipo] + "\n")
-            for fila in datos[tipo]:
-                f.write(fila + "\n")
-        print(f"{ruta}: {len(datos[tipo])} filas")
 
-print(f"Sesiones: {len(sesiones)} | descartadas: {descartadas}")
-if not terminado:
-    print("ADVERTENCIA: no llegó la marca de fin, la descarga puede estar incompleta.")
+def main():
+    import serial
+    with serial.Serial(PUERTO, BAUDIOS, timeout=2) as ser:
+        time.sleep(2)
+        sesiones = descargar(ser)
+    for n, datos in sesiones.items():
+        for tipo, ruta in guardar(datos, f"sesion{n}").items():
+            print(f"{ruta}: {len(datos[tipo])} filas")
+    print(f"Sesiones descargadas: {len(sesiones)}")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError) as error:
+        raise SystemExit(f"Descarga interrumpida. Conservá la copia en la placa. {error}")
