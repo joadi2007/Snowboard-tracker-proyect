@@ -236,3 +236,7 @@ fp-info-cache
 analysis/sesion_imu.csv
 analysis/sesion_gps.csv
 analysis/sesion_serial.csv
+
+# Capturas locales, diagnósticos y exportaciones de experimentos
+/experimentos/
+/experimentos*.zip

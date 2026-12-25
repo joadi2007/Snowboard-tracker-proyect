@@ -2,7 +2,7 @@
 
 Proyecto personal que une electrónica, programación y snowboard: una placa chica con un sensor de movimiento (acelerómetro + giroscopio) y un módulo GPS que va en la tabla o en el bolsillo y registra la sesión. Después los datos se analizan en la compu para detectar saltos, giros, bajadas y velocidades.
 
-> **Estado del proyecto** · El diseño de la [PCB V2 de dos capas](hardware/PCB_REVISION.md) está publicado en `main`. Pasaron las pruebas de Python y la compilación de los seis sketches. El análisis se probó con datos simulados. Falta validar los módulos en banco, fabricar el prototipo y probarlo en nieve.
+> **Estado del proyecto** · Se registraron 12.000 muestras a 100 Hz sin pérdidas observadas en seis pruebas del ESP32 y el MPU6050 en protoboard. Se midieron giros horizontales de 180° y 360° con referencia manual. Falta validar la precisión angular con una referencia mecánica independiente y calibrar el acelerómetro. Los saltos y las bajadas se evaluaron con simulaciones. La [PCB V2](hardware/PCB_REVISION.md) está diseñada y pendiente de fabricación.
 
 [Estado y resultados](PROJECT_STATUS.md) · [Hoja de ruta](ROADMAP.md) · [Validación local](AGENTS.md#validaciones-sin-placa)
 
@@ -76,6 +76,7 @@ G,t,velocidad,altitud     GPS, 1 por segundo
 | `detectar_gps.py` | Separa subida, bajada y parada usando la velocidad vertical, y calcula velocidad máxima y media en bajada. |
 | `grabar_serial.py` | Lee el puerto USB, descarta las líneas dañadas y guarda `sesion_imu.csv` y `sesion_gps.csv` con el tiempo desde 0. |
 | `descargar_sesion.py` | Descarga las sesiones de `tracker_logger`, comprueba su integridad y guarda por separado la IMU y el GPS. |
+| `prueba_rotacion.py` | Guía la prueba en banco o reprocesa CSV del MPU6050. Usa `captura_rotacion.py` para la lectura continua y los diagnósticos del puerto. |
 
 Estos comandos analizan los CSV simulados incluidos en el repositorio. Ejecutalos desde la raíz con Python 3.14.10 y las [dependencias del proyecto](requirements.txt).
 
@@ -85,6 +86,25 @@ python3 analysis/detectar_gps.py analysis/sesion_gps_simulada.csv
 ```
 
 Para regenerar las simulaciones y calibrar sin sobrescribir los CSV de referencia, seguí el [procedimiento de validación](.agents/skills/project-validation/SKILL.md).
+
+### Prueba de rotación en banco
+
+Con `mpu6050_lectura` ya cargado, cerrá el monitor serie y apoyá el sensor con Z vertical. Elegí el puerto a 115200 baudios y seguí las indicaciones de la terminal durante 20 s.
+
+```bash
+python3 analysis/prueba_rotacion.py --modo reposo
+python3 analysis/prueba_rotacion.py --angulo-objetivo 360 --angulo-minimo 1
+```
+
+Para analizar un CSV sin abrir el puerto, reemplazá la ruta por la de tu toma.
+
+```bash
+python3 analysis/prueba_rotacion.py --reprocesar ruta/al/datos_crudos.csv --angulo-objetivo 360
+```
+
+`--angulo-objetivo` vale 180° por defecto y define la guía y la comparación de cada giro. La integración usa los tiempos del ESP32 y el giroscopio Z corregido. Se interrumpe ante huecos de 15 ms o más. Los eventos completos con desplazamiento neto absoluto menor que `--angulo-minimo` (1° por defecto, 0 desactiva el filtro) quedan como perturbaciones en `eventos.csv`, el informe y los gráficos. Siguen aportando al ángulo acumulado.
+
+Cada ejecución crea una carpeta local en `experimentos/` y conserva los originales. Las pruebas automáticas usan un [recorte experimental de 1,7 s](tests/fixtures/perturbacion_z.csv) con tiempo relativo y los seis canales originales, sin metadatos de la captura.
 
 ### Decisiones de diseño
 
@@ -108,7 +128,7 @@ Snowboard-tracker-proyect/
 ├── analysis/    scripts de Python para simular, grabar y analizar los datos
 ├── hardware/    proyecto de KiCad V2, revisión e informes
 ├── scripts/     compilación de los sketches
-└── tests/       pruebas de captura y descarga de sesiones
+└── tests/       pruebas de captura, descarga y análisis de rotaciones
 ```
 
 ## Tecnologías
